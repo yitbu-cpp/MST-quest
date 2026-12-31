@@ -213,7 +213,7 @@ export default function Home() {
         setMessage("This is still a temporary account. Add a password before logging out, or you may not be able to recover it.");
         return;
       }
-      const { error } = await supabase.auth.signOut();
+      const { error } = await supabase.auth.signOut({ scope: "local" });
       if (error) throw error;
 
       setUsername("");
