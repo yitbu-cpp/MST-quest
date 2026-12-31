@@ -34,6 +34,13 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const action = body?.action;
+    if (action === "leaderboard") {
+      const token = request.headers.get("cookie")?.split(";").map(v => v.trim()).find(v => v.startsWith(COOKIE + "="))?.slice(COOKIE.length + 1);
+      if (!token) return response({ error: "Please log in again." }, 401);
+      const { data, error } = await db().rpc("mst_get_leaderboard", { p_token: token });
+      if (error) return response({ error: "Could not load the leaderboard." }, error.code === "28000" ? 401 : 500);
+      return response(data);
+    }
     if (action === "complete-level") {
       const token = request.headers.get("cookie")?.split(";").map(v => v.trim()).find(v => v.startsWith(COOKIE + "="))?.slice(COOKIE.length + 1);
       if (!token) return response({ error: "Please log in again." }, 401);
