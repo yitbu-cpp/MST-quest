@@ -75,7 +75,9 @@ export async function POST(request: Request) {
       const message = error.code === "23505" ? "That username is already taken. Try another one." : error.message;
       return response({ error: message }, error.code === "23505" ? 409 : 400);
     }
-    const res = response({ player: data.player });
+    const { data: progress, error: progressError } = await db().rpc("mst_get_player_progress", { p_token: data.token });
+    if (progressError) return response({ error: "Your account was created, but progress could not be loaded. Please log in again." }, 500);
+    const res = response({ player: data.player, progress });
     res.cookies.set(COOKIE, data.token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge });
     return res;
   } catch (error) {
