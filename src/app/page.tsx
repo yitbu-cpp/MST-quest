@@ -76,8 +76,12 @@ export default function Home() {
     return () => { active = false; };
   }, []);
 
+  // Supabase password auth requires an email-shaped identity. This is an
+  // internal alias only; players never enter or receive email at this address.
+  // Do not use the reserved .invalid TLD: Supabase rejects it during validation.
   function usernameEmail(value: string) {
-    return `${value.trim().toLowerCase()}@players.mstquest.invalid`;
+    const normalized = value.trim().toLowerCase();
+    return `${normalized}@players.mstquest.com`;
   }
 
   async function createAccount(event: React.FormEvent<HTMLFormElement>) {
