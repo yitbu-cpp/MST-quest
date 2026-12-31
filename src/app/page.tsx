@@ -210,7 +210,7 @@ export default function Home() {
                 <button onClick={() => setShowJoinForm(true)} className="rounded-xl bg-[#7546d8] px-7 py-4 font-extrabold text-white shadow-lg shadow-[#7546d82b] transition hover:-translate-y-0.5 hover:bg-[#5930b5]">Play MST Quest <span aria-hidden="true">→</span></button>
                 <a href="#how-it-works" className="rounded-xl border border-[#e2d9ef] bg-white px-6 py-4 font-bold text-[#6842bd] transition hover:bg-[#f7f3ff]">How it works</a>
               </div>
-              <p className="mt-5 text-xs font-medium text-[#9a91a8]">Free to play · No email or password · Just pick a player name</p>
+              <p className="mt-5 text-xs font-medium text-[#9a91a8]">Free to play · No email needed · Create your player account</p>
             </div>
 
             <div className="relative mx-auto w-full max-w-xl">
@@ -275,7 +275,7 @@ export default function Home() {
             {usernameError && <p role="alert" className="mt-3 text-sm font-semibold text-[#b42318]">{usernameError}</p>}
             <button type="submit" disabled={authBusy} className="mt-5 w-full rounded-xl bg-[#7546d8] px-5 py-3.5 font-extrabold text-white shadow-md shadow-[#7546d82b] transition hover:-translate-y-0.5 hover:bg-[#5930b5] disabled:cursor-wait disabled:opacity-60">{authBusy ? "Please wait…" : authMode === "create" ? "Create account & play →" : "Log in →"}</button>
           </form>
-          <p className="mt-6 text-xs text-[#a198ad]">No real email required. Your username and password let you return on another device.</p>
+          <p className="mt-6 text-xs text-[#a198ad]">No email needed. Your username and password let you return on another device.</p>
           {setupError && <p role="alert" className="mt-4 text-xs leading-5 text-[#b42318]">{setupError} Check the Supabase setup guide.</p>}
         </section>
       </main>
