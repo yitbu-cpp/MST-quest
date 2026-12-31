@@ -38,6 +38,7 @@ export default function Home() {
   const [profileReady, setProfileReady] = useState(false);
   const [setupError, setSetupError] = useState("");
   const [showJoinForm, setShowJoinForm] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const result = useMemo(() => analyzeMSTSelection(nodes, edges, selected), [selected]);
 
   useEffect(() => {
@@ -103,6 +104,28 @@ export default function Home() {
       setUsername(cleaned);
     } catch (error) {
       setUsernameError(error instanceof Error ? error.message : "Could not create your player. Please try again.");
+    }
+  }
+
+  async function logoutPlayer() {
+    try {
+      setLoggingOut(true);
+      setMessage("");
+      const supabase = getSupabaseBrowserClient();
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+
+      setUsername("");
+      setUsernameDraft("");
+      setSelected([]);
+      setHintUsed(false);
+      setCompleted(false);
+      setMessage("");
+      setShowJoinForm(false);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not log out. Please try again.");
+    } finally {
+      setLoggingOut(false);
     }
   }
 
@@ -244,6 +267,14 @@ export default function Home() {
             <a href="#how-to-play" className="hidden rounded-lg px-4 py-2 text-[#766d86] hover:bg-[#f7f4ff] sm:block">How to play</a>
             <a href="#about" className="rounded-lg px-3 py-2 text-[#766d86] hover:bg-[#f7f4ff]">About</a>
             <span className="rounded-lg bg-[#f3efff] px-3 py-2 font-bold text-[#6842bd]">{username}</span>
+            <button
+              type="button"
+              onClick={logoutPlayer}
+              disabled={loggingOut}
+              className="rounded-lg border border-[#e6def8] px-3 py-2 text-[#6842bd] transition hover:bg-[#faf8ff] disabled:cursor-wait disabled:opacity-60"
+            >
+              {loggingOut ? "Logging out…" : "Log out"}
+            </button>
           </nav>
         </div>
       </header>
