@@ -140,7 +140,7 @@ export function generateLevelGraph(level: number): LevelGraph {
   }
   while (pairs.size < count - 1 + extraEdges) {
     const i = Math.floor(random() * count);
-    let j = Math.floor(random() * count);
+    const j = Math.floor(random() * count);
     if (i === j) continue;
     const a = nodes[Math.min(i, j)].id;
     const b = nodes[Math.max(i, j)].id;
