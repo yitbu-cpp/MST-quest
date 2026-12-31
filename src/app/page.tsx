@@ -301,7 +301,7 @@ export default function Home() {
           </div>
           <div className="mt-12 rounded-3xl bg-[#241b35] px-6 py-10 text-center text-white sm:px-10"><p className="text-xs font-black uppercase tracking-[0.2em] text-[#c9b4ff]">Ready when you are</p><h2 className="mt-3 text-3xl font-black">Your next graph is waiting.</h2><p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-[#d4cde0]">Choose a player name and jump straight into the challenge.</p><button onClick={() => setShowJoinForm(true)} className="mt-6 rounded-xl bg-white px-7 py-3.5 font-extrabold text-[#6842bd] transition hover:-translate-y-0.5 hover:bg-[#f3efff]">Let’s play <span aria-hidden="true">→</span></button></div>
         </section>
-        <footer className="border-t border-[#eee8f8]"><div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-7 text-sm text-[#766d86] sm:flex-row sm:items-center sm:justify-between"><p><span className="font-bold text-[#241b35]">MST Quest</span> · Made by Bob</p><div className="flex gap-5"><a className="hover:text-[#7546d8]" href="https://github.com/yitbu-cpp" target="_blank" rel="noreferrer">GitHub</a><a className="hover:text-[#7546d8]" href="https://github.com/yitbu-cpp/MST-quest" target="_blank" rel="noreferrer">Repository</a><span className="text-[#a59cad]">Telegram link coming soon</span></div></div></footer>
+        <footer className="border-t border-[#eee8f8]"><div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-7 text-sm text-[#766d86] sm:flex-row sm:items-center sm:justify-between"><p><span className="font-bold text-[#241b35]">MST Quest</span> · Made by Bob</p><div className="flex gap-5"><a className="hover:text-[#7546d8]" href="https://github.com/yitbu-cpp" target="_blank" rel="noreferrer">GitHub</a><a className="hover:text-[#7546d8]" href="https://github.com/yitbu-cpp/MST-quest" target="_blank" rel="noreferrer">Repository</a><a className="hover:text-[#7546d8]" href="https://t.me/yitbu_stack" target="_blank" rel="noreferrer">Telegram</a></div></div></footer>
       </main>
     );
   }
@@ -532,7 +532,7 @@ export default function Home() {
         <div className="flex gap-5">
           <a className="hover:text-[#7546d8]" href="https://github.com/yitbu-cpp" target="_blank" rel="noreferrer">GitHub</a>
           <a className="hover:text-[#7546d8]" href="https://github.com/yitbu-cpp/MST-quest" target="_blank" rel="noreferrer">Repository</a>
-          <span className="text-[#a59cad]">Telegram link coming soon</span>
+          <a className="hover:text-[#7546d8]" href="https://t.me/yitbu_stack" target="_blank" rel="noreferrer">Telegram</a>
         </div>
       </footer>
     </main>
