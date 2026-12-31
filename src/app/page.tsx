@@ -39,6 +39,13 @@ export default function Home() {
   const [setupError, setSetupError] = useState("");
   const [showJoinForm, setShowJoinForm] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [authMode, setAuthMode] = useState<"create" | "login">("create");
+  const [passwordDraft, setPasswordDraft] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authNotice, setAuthNotice] = useState("");
+  const [isAnonymous, setIsAnonymous] = useState(false);
+  const [showSecureAccount, setShowSecureAccount] = useState(false);
   const result = useMemo(() => analyzeMSTSelection(nodes, edges, selected), [selected]);
 
   useEffect(() => {
@@ -49,6 +56,7 @@ export default function Home() {
         const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
         if (sessionError) throw sessionError;
         if (sessionData.session) {
+          if (active) setIsAnonymous(Boolean(sessionData.session.user.is_anonymous));
           const { data: player, error } = await supabase
             .from("players")
             .select("username")
@@ -67,16 +75,30 @@ export default function Home() {
     return () => { active = false; };
   }, []);
 
-  async function createUsername(event: React.FormEvent<HTMLFormElement>) {
+  function usernameEmail(value: string) {
+    return `${value.trim().toLowerCase()}@players.mstquest.invalid`;
+  }
+
+  async function createAccount(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const cleaned = usernameDraft.trim();
     if (!/^[a-zA-Z0-9_]{3,16}$/.test(cleaned)) {
       setUsernameError("Choose 3–16 characters using letters, numbers, or underscores.");
       return;
     }
+    if (passwordDraft.length < 8) {
+      setUsernameError("Your password must be at least 8 characters.");
+      return;
+    }
+    if (passwordDraft !== confirmPassword) {
+      setUsernameError("Those passwords don't match.");
+      return;
+    }
 
     try {
+      setAuthBusy(true);
       setUsernameError("");
+      setAuthNotice("");
       const supabase = getSupabaseBrowserClient();
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (sessionError) throw sessionError;
@@ -87,23 +109,98 @@ export default function Home() {
         if (signIn.error) throw signIn.error;
         session = signIn.data.session;
       }
-
       if (!session) throw new Error("Could not start your player session. Please try again.");
 
-      const { error } = await supabase.from("players").insert({
+      const { error: profileError } = await supabase.from("players").insert({
         id: session.user.id,
         username: cleaned,
       });
-
-      if (error?.code === "23505") {
+      if (profileError?.code === "23505") {
         setUsernameError("That username is already taken. Try another one.");
         return;
       }
-      if (error) throw error;
+      if (profileError) throw profileError;
 
+      const { error: emailError } = await supabase.auth.updateUser({ email: usernameEmail(cleaned) });
+      if (emailError) throw emailError;
+      const { error: passwordError } = await supabase.auth.updateUser({ password: passwordDraft });
+      if (passwordError) throw passwordError;
+      await supabase.auth.refreshSession();
+
+      setIsAnonymous(false);
       setUsername(cleaned);
+      setPasswordDraft("");
+      setConfirmPassword("");
     } catch (error) {
-      setUsernameError(error instanceof Error ? error.message : "Could not create your player. Please try again.");
+      setUsernameError(error instanceof Error ? error.message : "Could not create your account. Please try again.");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function loginAccount(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const cleaned = usernameDraft.trim();
+    if (!/^[a-zA-Z0-9_]{3,16}$/.test(cleaned) || !passwordDraft) {
+      setUsernameError("Enter your username and password.");
+      return;
+    }
+    try {
+      setAuthBusy(true);
+      setUsernameError("");
+      const supabase = getSupabaseBrowserClient();
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: usernameEmail(cleaned),
+        password: passwordDraft,
+      });
+      if (signInError) throw new Error("Username or password is incorrect.");
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) throw new Error("Login succeeded, but no session was created.");
+      const { data: player, error } = await supabase
+        .from("players")
+        .select("username")
+        .eq("id", sessionData.session.user.id)
+        .maybeSingle();
+      if (error) throw error;
+      if (!player) throw new Error("This account has no player profile. Please contact support.");
+      setIsAnonymous(false);
+      setUsername(player.username);
+      setPasswordDraft("");
+    } catch (error) {
+      setUsernameError(error instanceof Error ? error.message : "Could not log in. Please try again.");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function secureCurrentAccount(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (passwordDraft.length < 8) {
+      setAuthNotice("Choose a password with at least 8 characters.");
+      return;
+    }
+    if (passwordDraft !== confirmPassword) {
+      setAuthNotice("Those passwords don't match.");
+      return;
+    }
+    try {
+      setAuthBusy(true);
+      setAuthNotice("");
+      const supabase = getSupabaseBrowserClient();
+      const { error: emailError } = await supabase.auth.updateUser({ email: usernameEmail(username) });
+      if (emailError) throw emailError;
+      const { error: passwordError } = await supabase.auth.updateUser({ password: passwordDraft });
+      if (passwordError) throw passwordError;
+      await supabase.auth.refreshSession();
+      setIsAnonymous(false);
+      setShowSecureAccount(false);
+      setPasswordDraft("");
+      setConfirmPassword("");
+      setAuthNotice("Your account now has a password. You can log in from another device.");
+    } catch (error) {
+      setAuthNotice(error instanceof Error ? error.message : "Could not secure this account. Please try again.");
+    } finally {
+      setAuthBusy(false);
     }
   }
 
@@ -112,6 +209,10 @@ export default function Home() {
       setLoggingOut(true);
       setMessage("");
       const supabase = getSupabaseBrowserClient();
+      if (isAnonymous) {
+        setMessage("This is still a temporary account. Add a password before logging out, or you may not be able to recover it.");
+        return;
+      }
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
 
@@ -240,14 +341,24 @@ export default function Home() {
           <p className="mt-7 text-xs font-black uppercase tracking-[0.24em] text-[#805bd0]">A little world of big brain challenges</p>
           <h1 className="mt-3 text-4xl font-black tracking-tight sm:text-5xl">Welcome to<br /><span className="text-[#7546d8]">Bob’s World!</span></h1>
           <p className="mx-auto mt-5 max-w-md text-sm leading-7 text-[#766d86]">Ready to become an MST master? Pick a username, jump into graph challenges, and earn your place on the leaderboard.</p>
-          <form onSubmit={createUsername} className="mx-auto mt-8 max-w-sm text-left">
-            <label htmlFor="player-name" className="mb-2 block text-sm font-bold text-[#392d4e]">What should we call you, player?</label>
-            <input id="player-name" autoComplete="nickname" maxLength={16} value={usernameDraft} onChange={(event) => { setUsernameDraft(event.target.value); setUsernameError(""); }} placeholder="e.g. GraphNinja" className="w-full rounded-xl border border-[#ded3f1] bg-[#fdfcff] px-4 py-3.5 text-base font-semibold outline-none transition placeholder:font-normal placeholder:text-[#aaa1b7] focus:border-[#7546d8] focus:ring-4 focus:ring-[#7546d81a]" />
+          <div className="mx-auto mt-8 grid max-w-sm grid-cols-2 rounded-xl bg-[#f4f0fb] p-1">
+            <button type="button" onClick={() => { setAuthMode("create"); setUsernameError(""); }} className={`rounded-lg px-3 py-2.5 text-sm font-extrabold transition ${authMode === "create" ? "bg-white text-[#6842bd] shadow-sm" : "text-[#8a8099]"}`}>Create account</button>
+            <button type="button" onClick={() => { setAuthMode("login"); setUsernameError(""); }} className={`rounded-lg px-3 py-2.5 text-sm font-extrabold transition ${authMode === "login" ? "bg-white text-[#6842bd] shadow-sm" : "text-[#8a8099]"}`}>Log in</button>
+          </div>
+          <form onSubmit={authMode === "create" ? createAccount : loginAccount} className="mx-auto mt-5 max-w-sm text-left">
+            <label htmlFor="player-name" className="mb-2 block text-sm font-bold text-[#392d4e]">Username</label>
+            <input id="player-name" autoComplete="username" maxLength={16} value={usernameDraft} onChange={(event) => { setUsernameDraft(event.target.value); setUsernameError(""); }} placeholder="e.g. GraphNinja" className="w-full rounded-xl border border-[#ded3f1] bg-[#fdfcff] px-4 py-3.5 text-base font-semibold outline-none transition placeholder:font-normal placeholder:text-[#aaa1b7] focus:border-[#7546d8] focus:ring-4 focus:ring-[#7546d81a]" />
             <p className="mt-2 text-xs text-[#958ba3]">3–16 characters · letters, numbers, and underscores</p>
+            <label htmlFor="player-password" className="mb-2 mt-5 block text-sm font-bold text-[#392d4e]">Password</label>
+            <input id="player-password" type="password" autoComplete={authMode === "create" ? "new-password" : "current-password"} value={passwordDraft} onChange={(event) => { setPasswordDraft(event.target.value); setUsernameError(""); }} placeholder="At least 8 characters" className="w-full rounded-xl border border-[#ded3f1] bg-[#fdfcff] px-4 py-3.5 text-base outline-none transition placeholder:text-[#aaa1b7] focus:border-[#7546d8] focus:ring-4 focus:ring-[#7546d81a]" />
+            {authMode === "create" && <>
+              <label htmlFor="confirm-password" className="mb-2 mt-5 block text-sm font-bold text-[#392d4e]">Confirm password</label>
+              <input id="confirm-password" type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => { setConfirmPassword(event.target.value); setUsernameError(""); }} placeholder="Enter your password again" className="w-full rounded-xl border border-[#ded3f1] bg-[#fdfcff] px-4 py-3.5 text-base outline-none transition placeholder:text-[#aaa1b7] focus:border-[#7546d8] focus:ring-4 focus:ring-[#7546d81a]" />
+            </>}
             {usernameError && <p role="alert" className="mt-3 text-sm font-semibold text-[#b42318]">{usernameError}</p>}
-            <button type="submit" className="mt-5 w-full rounded-xl bg-[#7546d8] px-5 py-3.5 font-extrabold text-white shadow-md shadow-[#7546d82b] transition hover:-translate-y-0.5 hover:bg-[#5930b5]">Enter Bob’s World <span aria-hidden="true">→</span></button>
+            <button type="submit" disabled={authBusy} className="mt-5 w-full rounded-xl bg-[#7546d8] px-5 py-3.5 font-extrabold text-white shadow-md shadow-[#7546d82b] transition hover:-translate-y-0.5 hover:bg-[#5930b5] disabled:cursor-wait disabled:opacity-60">{authBusy ? "Please wait…" : authMode === "create" ? "Create account & play →" : "Log in →"}</button>
           </form>
-          <p className="mt-6 text-xs text-[#a198ad]">No email. No password. Just your player name and the game.</p>
+          <p className="mt-6 text-xs text-[#a198ad]">No real email required. Your username and password let you return on another device.</p>
           {setupError && <p role="alert" className="mt-4 text-xs leading-5 text-[#b42318]">{setupError} Check the Supabase setup guide.</p>}
         </section>
       </main>
@@ -267,6 +378,7 @@ export default function Home() {
             <a href="#how-to-play" className="hidden rounded-lg px-4 py-2 text-[#766d86] hover:bg-[#f7f4ff] sm:block">How to play</a>
             <a href="#about" className="rounded-lg px-3 py-2 text-[#766d86] hover:bg-[#f7f4ff]">About</a>
             <span className="rounded-lg bg-[#f3efff] px-3 py-2 font-bold text-[#6842bd]">{username}</span>
+            {isAnonymous && <button type="button" onClick={() => { setShowSecureAccount((value) => !value); setAuthNotice(""); }} className="rounded-lg border border-[#e6def8] px-3 py-2 text-[#6842bd] hover:bg-[#faf8ff]">Add password</button>}
             <button
               type="button"
               onClick={logoutPlayer}
@@ -278,6 +390,24 @@ export default function Home() {
           </nav>
         </div>
       </header>
+
+      {showSecureAccount && isAnonymous && (
+        <section className="mx-auto mt-5 max-w-7xl px-5">
+          <form onSubmit={secureCurrentAccount} className="rounded-2xl border border-[#e8e0f5] bg-white p-5 shadow-sm">
+            <h2 className="font-extrabold">Protect your player account</h2>
+            <p className="mt-1 text-sm text-[#766d86]">Add a password now so you can log back in if you change devices or log out.</p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <input aria-label="New password" type="password" autoComplete="new-password" value={passwordDraft} onChange={(event) => setPasswordDraft(event.target.value)} placeholder="New password (8+ characters)" className="rounded-xl border border-[#ded3f1] px-4 py-3 outline-none focus:border-[#7546d8]" />
+              <input aria-label="Confirm new password" type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Confirm password" className="rounded-xl border border-[#ded3f1] px-4 py-3 outline-none focus:border-[#7546d8]" />
+            </div>
+            {authNotice && <p role="status" className="mt-3 text-sm text-[#6842bd]">{authNotice}</p>}
+            <div className="mt-4 flex gap-2">
+              <button type="submit" disabled={authBusy} className="rounded-xl bg-[#7546d8] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60">{authBusy ? "Saving…" : "Save password"}</button>
+              <button type="button" onClick={() => setShowSecureAccount(false)} className="rounded-xl border border-[#e6def8] px-5 py-2.5 text-sm font-bold text-[#6842bd]">Cancel</button>
+            </div>
+          </form>
+        </section>
+      )}
 
       <section id="play" className="mx-auto max-w-7xl px-5 pb-14 pt-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
