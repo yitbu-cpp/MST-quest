@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   analyzeMSTSelection,
   getMinimumSpanningTreeWeight,
+  generateLevelGraph,
   type GraphEdge,
   type GraphNode,
 } from "./mst";
@@ -56,5 +57,32 @@ describe("MST engine", () => {
     expect(() => analyzeMSTSelection(nodes, edges, ["UNKNOWN"])).toThrow(
       "Unknown edge: UNKNOWN",
     );
+  });
+});
+
+
+describe("endless level graph generator", () => {
+  it("preserves the original first challenge", () => {
+    const graph = generateLevelGraph(1);
+    expect(graph.nodes).toHaveLength(6);
+    expect(graph.edges).toHaveLength(10);
+    expect(analyzeMSTSelection(graph.nodes, graph.edges, ["DE", "BC", "AC", "BD", "EF"]).status).toBe("correct");
+  });
+
+  it("generates the same graph for the same level", () => {
+    expect(generateLevelGraph(12)).toEqual(generateLevelGraph(12));
+  });
+
+  it("increases graph size as levels progress", () => {
+    expect(generateLevelGraph(1).nodes).toHaveLength(6);
+    expect(generateLevelGraph(5).nodes).toHaveLength(7);
+    expect(generateLevelGraph(9).nodes).toHaveLength(8);
+  });
+
+  it("keeps every generated graph connected and solvable", () => {
+    for (const level of [2, 3, 4, 5, 8, 12, 20, 50, 100]) {
+      const graph = generateLevelGraph(level);
+      expect(getMinimumSpanningTreeWeight(graph.nodes, graph.edges)).not.toBeNull();
+    }
   });
 });
