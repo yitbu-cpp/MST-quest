@@ -85,4 +85,61 @@ describe("endless level graph generator", () => {
       expect(getMinimumSpanningTreeWeight(graph.nodes, graph.edges)).not.toBeNull();
     }
   });
+  it("rejects duplicate selected edge IDs as a cycle instead of double-counting them", () => {
+    const result = analyzeMSTSelection(nodes, edges, ["AB", "AB"]);
+    expect(result.status).toBe("cycle");
+    expect(result.totalWeight).toBe(2);
+  });
+
+  it("keeps generated graphs structurally valid across the progression range", () => {
+    for (let level = 1; level <= 200; level += 1) {
+      const graph = generateLevelGraph(level);
+      const nodeIds = graph.nodes.map((node) => node.id);
+      const edgeIds = graph.edges.map((edge) => edge.id);
+      const knownNodes = new Set(nodeIds);
+
+      expect(new Set(nodeIds).size).toBe(nodeIds.length);
+      expect(new Set(edgeIds).size).toBe(edgeIds.length);
+      expect(graph.edges.length).toBeGreaterThanOrEqual(graph.nodes.length - 1);
+
+      for (const edge of graph.edges) {
+        expect(knownNodes.has(edge.a)).toBe(true);
+        expect(knownNodes.has(edge.b)).toBe(true);
+        expect(edge.a).not.toBe(edge.b);
+        expect(Number.isInteger(edge.weight)).toBe(true);
+        expect(edge.weight).toBeGreaterThan(0);
+      }
+
+      expect(getMinimumSpanningTreeWeight(graph.nodes, graph.edges)).not.toBeNull();
+    }
+  });
+
+  it("keeps graph size and edge count non-decreasing after the first challenge", () => {
+    let previous = generateLevelGraph(2);
+    for (let level = 3; level <= 200; level += 1) {
+      const current = generateLevelGraph(level);
+      expect(current.nodes.length).toBeGreaterThanOrEqual(previous.nodes.length);
+      expect(current.edges.length).toBeGreaterThanOrEqual(previous.edges.length);
+      previous = current;
+    }
+  });
+
+  it("produces a repeatable challenge and answer key for each level", () => {
+    for (const level of [1, 2, 5, 9, 20, 50, 100, 200]) {
+      const first = generateLevelGraph(level);
+      const second = generateLevelGraph(level);
+      expect(second).toEqual(first);
+      const minimum = getMinimumSpanningTreeWeight(first.nodes, first.edges);
+      expect(minimum).not.toBeNull();
+      expect(analyzeMSTSelection(first.nodes, first.edges, first.edges.map((edge) => edge.id))
+        .status).not.toBe("correct");
+    }
+  });
+
+  it("rejects invalid level numbers", () => {
+    for (const level of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => generateLevelGraph(level)).toThrow("Level must be a positive integer.");
+    }
+  });
+
 });
