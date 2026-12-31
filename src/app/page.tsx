@@ -26,6 +26,13 @@ export default function Home() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
   const [authNotice, setAuthNotice] = useState("");
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [leaderboardLoading, setLeaderboardLoading] = useState(false);
+  const [leaderboardError, setLeaderboardError] = useState("");
+  const [leaderboard, setLeaderboard] = useState<{
+    entries: Array<{ rank: number; username: string; totalScore: number; highestLevel: number; completedLevels: number }>;
+    currentPlayer: { rank: number; username: string; totalScore: number; highestLevel: number; completedLevels: number } | null;
+  } | null>(null);
   const graph = useMemo(() => generateLevelGraph(level), [level]);
   const nodes = graph.nodes;
   const edges = graph.edges;
@@ -136,6 +143,27 @@ export default function Home() {
       setMessage(error instanceof Error ? error.message : "Could not log out. Please try again.");
     } finally {
       setLoggingOut(false);
+    }
+  }
+
+  async function openLeaderboard() {
+    setLeaderboardOpen(true);
+    setLeaderboardLoading(true);
+    setLeaderboardError("");
+    try {
+      const res = await fetch("/api/player-auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "leaderboard" }),
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not load the leaderboard.");
+      setLeaderboard(data);
+    } catch (error) {
+      setLeaderboardError(error instanceof Error ? error.message : "Could not load the leaderboard.");
+    } finally {
+      setLeaderboardLoading(false);
     }
   }
 
@@ -306,6 +334,7 @@ export default function Home() {
           </a>
           <nav className="flex items-center gap-2 text-sm font-semibold">
             <a href="#play" className="rounded-lg bg-[#f3efff] px-4 py-2 text-[#6842bd]">Play</a>
+            <button type="button" onClick={openLeaderboard} className="rounded-lg px-3 py-2 text-[#766d86] transition hover:bg-[#f7f4ff] hover:text-[#6842bd]">Leaderboard</button>
             <a href="#how-to-play" className="hidden rounded-lg px-4 py-2 text-[#766d86] hover:bg-[#f7f4ff] sm:block">How to play</a>
             <a href="#about" className="rounded-lg px-3 py-2 text-[#766d86] hover:bg-[#f7f4ff]">About</a>
             <span className="rounded-lg bg-[#f3efff] px-3 py-2 font-bold text-[#6842bd]">{username}</span>
@@ -321,6 +350,57 @@ export default function Home() {
           </nav>
         </div>
       </header>
+
+      {leaderboardOpen && (
+        <section className="mx-auto max-w-7xl px-5 pt-7" aria-label="Global leaderboard">
+          <div className="overflow-hidden rounded-2xl border border-[#e8e0f5] bg-white shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#f0ebf7] px-5 py-4">
+              <div>
+                <p className="text-xs font-black uppercase tracking-[0.16em] text-[#805bd0]">Global rankings</p>
+                <h2 className="mt-1 text-xl font-black">MST Quest leaderboard</h2>
+                <p className="mt-1 text-xs text-[#8b8298]">Ranked by total score, then highest level and completed challenges.</p>
+              </div>
+              <button type="button" onClick={() => setLeaderboardOpen(false)} className="rounded-lg border border-[#e6def8] px-3 py-2 text-sm font-bold text-[#6842bd] hover:bg-[#faf8ff]">Close</button>
+            </div>
+            {leaderboardLoading ? (
+              <p className="px-5 py-8 text-sm font-semibold text-[#766d86]">Loading rankings…</p>
+            ) : leaderboardError ? (
+              <p role="alert" className="px-5 py-8 text-sm font-semibold text-[#b42318]">{leaderboardError}</p>
+            ) : leaderboard ? (
+              <>
+                {leaderboard.currentPlayer && (
+                  <div className="border-b border-[#eee8f8] bg-[#faf8ff] px-5 py-4">
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#8b8298]">Your global position</p>
+                    <div className="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                      <span className="text-2xl font-black text-[#6842bd]">#{leaderboard.currentPlayer.rank}</span>
+                      <span className="font-extrabold">{leaderboard.currentPlayer.username}</span>
+                      <span className="text-sm text-[#766d86]">{leaderboard.currentPlayer.totalScore} points · Level {leaderboard.currentPlayer.highestLevel}</span>
+                    </div>
+                  </div>
+                )}
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[560px] text-left text-sm">
+                    <thead className="bg-[#fcfbfe] text-xs uppercase tracking-wider text-[#8b8298]">
+                      <tr><th className="px-5 py-3">Rank</th><th className="px-5 py-3">Player</th><th className="px-5 py-3">Score</th><th className="px-5 py-3">Highest level</th><th className="px-5 py-3">Completed</th></tr>
+                    </thead>
+                    <tbody>
+                      {leaderboard.entries.map((entry) => (
+                        <tr key={entry.username} className={entry.username.toLowerCase() === username.toLowerCase() ? "border-t border-[#eee8f8] bg-[#f7f2ff] font-extrabold text-[#6842bd]" : "border-t border-[#f0ebf7] text-[#51465f]"}>
+                          <td className="px-5 py-3">#{entry.rank}</td><td className="px-5 py-3">{entry.username}{entry.username.toLowerCase() === username.toLowerCase() ? " (you)" : ""}</td><td className="px-5 py-3 tabular-nums">{entry.totalScore}</td><td className="px-5 py-3 tabular-nums">{entry.highestLevel}</td><td className="px-5 py-3 tabular-nums">{entry.completedLevels}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {leaderboard.entries.length === 0 && <p className="px-5 py-6 text-sm text-[#766d86]">No players have completed a challenge yet. Be the first on the board!</p>}
+                <div className="flex justify-end px-5 py-3">
+                  <button type="button" onClick={openLeaderboard} className="text-sm font-bold text-[#6842bd] hover:underline">Refresh rankings ↻</button>
+                </div>
+              </>
+            ) : null}
+          </div>
+        </section>
+      )}
 
       <section id="play" className="mx-auto max-w-7xl px-5 pb-14 pt-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
