@@ -162,7 +162,6 @@ export default function Home() {
       return;
     }
 
-    const earnedScore = hintUsed ? 90 : 100;
     try {
       setSubmitting(true);
       const res = await fetch("/api/player-auth", {
