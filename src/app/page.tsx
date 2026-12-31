@@ -88,6 +88,14 @@ export default function Home() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not create your account.");
       setUsername(data.player.username);
+      setLevel(data.progress?.currentLevel ?? 1);
+      setHighestLevel(data.progress?.highestLevel ?? 1);
+      setTotalScore(data.progress?.totalScore ?? 0);
+      setCompletedLevels(data.progress?.completedLevels ?? 0);
+      setSelected([]);
+      setHintUsed(false);
+      setCompleted(false);
+      setMessage("");
       setPasswordDraft("");
       setConfirmPassword("");
     } catch (error) {
@@ -115,6 +123,14 @@ export default function Home() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Username or password is incorrect.");
       setUsername(data.player.username);
+      setLevel(data.progress?.currentLevel ?? 1);
+      setHighestLevel(data.progress?.highestLevel ?? 1);
+      setTotalScore(data.progress?.totalScore ?? 0);
+      setCompletedLevels(data.progress?.completedLevels ?? 0);
+      setSelected([]);
+      setHintUsed(false);
+      setCompleted(false);
+      setMessage("");
       setPasswordDraft("");
     } catch (error) {
       setUsernameError(error instanceof Error ? error.message : "Could not log in. Please try again.");
