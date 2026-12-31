@@ -331,7 +331,7 @@ export default function Home() {
           <Link href="/" className="flex items-center gap-3 text-lg font-black tracking-tight">
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#7546d8] text-white">M</span>
             MST <span className="-ml-2 text-[#7546d8]">Quest</span>
-          </a>
+          </Link>
           <nav className="flex items-center gap-2 text-sm font-semibold">
             <a href="#play" className="rounded-lg bg-[#f3efff] px-4 py-2 text-[#6842bd]">Play</a>
             <button type="button" onClick={openLeaderboard} className="rounded-lg px-3 py-2 text-[#766d86] transition hover:bg-[#f7f4ff] hover:text-[#6842bd]">Leaderboard</button>
