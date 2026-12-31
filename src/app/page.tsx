@@ -76,19 +76,20 @@ export default function Home() {
     try {
       setUsernameError("");
       const supabase = getSupabaseBrowserClient();
-      let { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (sessionError) throw sessionError;
 
-      if (!sessionData.session) {
+      let session = sessionData.session;
+      if (!session) {
         const signIn = await supabase.auth.signInAnonymously();
         if (signIn.error) throw signIn.error;
-        sessionData = { session: signIn.data.session, user: signIn.data.user };
+        session = signIn.data.session;
       }
 
-      if (!sessionData.session) throw new Error("Could not start your player session. Please try again.");
+      if (!session) throw new Error("Could not start your player session. Please try again.");
 
       const { error } = await supabase.from("players").insert({
-        id: sessionData.session.user.id,
+        id: session.user.id,
         username: cleaned,
       });
 
