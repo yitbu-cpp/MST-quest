@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { analyzeMSTSelection } from "@/lib/mst";
-import { getSupabaseBrowserClient } from "@/lib/supabase";
 
 const nodes = [
   { id: "A", x: 70, y: 105 },
@@ -44,45 +43,25 @@ export default function Home() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
   const [authNotice, setAuthNotice] = useState("");
-  const [isAnonymous, setIsAnonymous] = useState(false);
-  const [showSecureAccount, setShowSecureAccount] = useState(false);
-  const [showAnonymousLogoutWarning, setShowAnonymousLogoutWarning] = useState(false);
   const result = useMemo(() => analyzeMSTSelection(nodes, edges, selected), [selected]);
 
   useEffect(() => {
     let active = true;
     async function loadPlayer() {
       try {
-        const supabase = getSupabaseBrowserClient();
-        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-        if (sessionError) throw sessionError;
-        if (sessionData.session) {
-          if (active) setIsAnonymous(Boolean(sessionData.session.user.is_anonymous));
-          const { data: player, error } = await supabase
-            .from("players")
-            .select("username")
-            .eq("id", sessionData.session.user.id)
-            .maybeSingle();
-          if (error) throw error;
-          if (active && player) setUsername(player.username);
-        }
+        const res = await fetch("/api/player-auth", { cache: "no-store" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Could not load your player profile.");
+        if (active && data.player) setUsername(data.player.username);
       } catch (error) {
         if (active) setSetupError(error instanceof Error ? error.message : "Could not load your player profile.");
       } finally {
         if (active) setProfileReady(true);
       }
     }
-    loadPlayer();
+    void loadPlayer();
     return () => { active = false; };
   }, []);
-
-  // Supabase password auth requires an email-shaped identity. This is an
-  // internal alias only; players never enter or receive email at this address.
-  // Do not use the reserved .invalid TLD: Supabase rejects it during validation.
-  function usernameEmail(value: string) {
-    const normalized = value.trim().toLowerCase();
-    return `${normalized}@players.mstquest.com`;
-  }
 
   async function createAccount(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -91,49 +70,25 @@ export default function Home() {
       setUsernameError("Choose 3–16 characters using letters, numbers, or underscores.");
       return;
     }
-    if (passwordDraft.length < 8) {
-      setUsernameError("Your password must be at least 8 characters.");
+    if (passwordDraft.length < 8 || passwordDraft.length > 128) {
+      setUsernameError("Your password must be between 8 and 128 characters.");
       return;
     }
     if (passwordDraft !== confirmPassword) {
       setUsernameError("Those passwords don't match.");
       return;
     }
-
     try {
       setAuthBusy(true);
       setUsernameError("");
-      setAuthNotice("");
-      const supabase = getSupabaseBrowserClient();
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError) throw sessionError;
-
-      let session = sessionData.session;
-      if (!session) {
-        const signIn = await supabase.auth.signInAnonymously();
-        if (signIn.error) throw signIn.error;
-        session = signIn.data.session;
-      }
-      if (!session) throw new Error("Could not start your player session. Please try again.");
-
-      const { error: profileError } = await supabase.from("players").insert({
-        id: session.user.id,
-        username: cleaned,
+      const res = await fetch("/api/player-auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "register", username: cleaned, password: passwordDraft }),
       });
-      if (profileError?.code === "23505") {
-        setUsernameError("That username is already taken. Try another one.");
-        return;
-      }
-      if (profileError) throw profileError;
-
-      const { error: emailError } = await supabase.auth.updateUser({ email: usernameEmail(cleaned) });
-      if (emailError) throw emailError;
-      const { error: passwordError } = await supabase.auth.updateUser({ password: passwordDraft });
-      if (passwordError) throw passwordError;
-      await supabase.auth.refreshSession();
-
-      setIsAnonymous(false);
-      setUsername(cleaned);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not create your account.");
+      setUsername(data.player.username);
       setPasswordDraft("");
       setConfirmPassword("");
     } catch (error) {
@@ -153,23 +108,14 @@ export default function Home() {
     try {
       setAuthBusy(true);
       setUsernameError("");
-      const supabase = getSupabaseBrowserClient();
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: usernameEmail(cleaned),
-        password: passwordDraft,
+      const res = await fetch("/api/player-auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "login", username: cleaned, password: passwordDraft }),
       });
-      if (signInError) throw new Error("Username or password is incorrect.");
-      const { data: sessionData } = await supabase.auth.getSession();
-      if (!sessionData.session) throw new Error("Login succeeded, but no session was created.");
-      const { data: player, error } = await supabase
-        .from("players")
-        .select("username")
-        .eq("id", sessionData.session.user.id)
-        .maybeSingle();
-      if (error) throw error;
-      if (!player) throw new Error("This account has no player profile. Please contact support.");
-      setIsAnonymous(false);
-      setUsername(player.username);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Username or password is incorrect.");
+      setUsername(data.player.username);
       setPasswordDraft("");
     } catch (error) {
       setUsernameError(error instanceof Error ? error.message : "Could not log in. Please try again.");
@@ -178,51 +124,15 @@ export default function Home() {
     }
   }
 
-  async function secureCurrentAccount(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (passwordDraft.length < 8) {
-      setAuthNotice("Choose a password with at least 8 characters.");
-      return;
-    }
-    if (passwordDraft !== confirmPassword) {
-      setAuthNotice("Those passwords don't match.");
-      return;
-    }
-    try {
-      setAuthBusy(true);
-      setAuthNotice("");
-      const supabase = getSupabaseBrowserClient();
-      const { error: emailError } = await supabase.auth.updateUser({ email: usernameEmail(username) });
-      if (emailError) throw emailError;
-      const { error: passwordError } = await supabase.auth.updateUser({ password: passwordDraft });
-      if (passwordError) throw passwordError;
-      await supabase.auth.refreshSession();
-      setIsAnonymous(false);
-      setShowSecureAccount(false);
-      setPasswordDraft("");
-      setConfirmPassword("");
-      setAuthNotice("Your account now has a password. You can log in from another device.");
-    } catch (error) {
-      setAuthNotice(error instanceof Error ? error.message : "Could not secure this account. Please try again.");
-    } finally {
-      setAuthBusy(false);
-    }
-  }
-
-  async function logoutPlayer(forceAnonymousLogout = false) {
-    if (isAnonymous && !forceAnonymousLogout) {
-      setShowAnonymousLogoutWarning(true);
-      setShowSecureAccount(false);
-      return;
-    }
-
+  async function logoutPlayer() {
     try {
       setLoggingOut(true);
-      setMessage("");
-      const supabase = getSupabaseBrowserClient();
-      const { error } = await supabase.auth.signOut({ scope: "local" });
-      if (error) throw error;
-
+      const res = await fetch("/api/player-auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "logout" }),
+      });
+      if (!res.ok) throw new Error("Could not log out. Please try again.");
       setUsername("");
       setUsernameDraft("");
       setSelected([]);
@@ -230,9 +140,6 @@ export default function Home() {
       setCompleted(false);
       setMessage("");
       setShowJoinForm(false);
-      setIsAnonymous(false);
-      setShowAnonymousLogoutWarning(false);
-      setShowSecureAccount(false);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not log out. Please try again.");
     } finally {
@@ -388,7 +295,7 @@ export default function Home() {
             <a href="#how-to-play" className="hidden rounded-lg px-4 py-2 text-[#766d86] hover:bg-[#f7f4ff] sm:block">How to play</a>
             <a href="#about" className="rounded-lg px-3 py-2 text-[#766d86] hover:bg-[#f7f4ff]">About</a>
             <span className="rounded-lg bg-[#f3efff] px-3 py-2 font-bold text-[#6842bd]">{username}</span>
-            {isAnonymous && <button type="button" onClick={() => { setShowSecureAccount((value) => !value); setAuthNotice(""); }} className="rounded-lg border border-[#e6def8] px-3 py-2 text-[#6842bd] hover:bg-[#faf8ff]">Add password</button>}
+            
             <button
               type="button"
               onClick={logoutPlayer}
@@ -400,38 +307,6 @@ export default function Home() {
           </nav>
         </div>
       </header>
-
-      {showAnonymousLogoutWarning && isAnonymous && (
-        <section role="alert" className="mx-auto mt-5 max-w-7xl px-5">
-          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950">
-            <h2 className="font-extrabold">This is a temporary player account</h2>
-            <p className="mt-1 text-sm">If you log out now, Supabase cannot restore this anonymous account on another visit or device. Add a password first to keep access to your progress.</p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button type="button" onClick={() => { setShowAnonymousLogoutWarning(false); setShowSecureAccount(true); }} className="rounded-xl bg-[#7546d8] px-4 py-2.5 text-sm font-bold text-white">Add password instead</button>
-              <button type="button" disabled={loggingOut} onClick={() => logoutPlayer(true)} className="rounded-xl border border-amber-400 px-4 py-2.5 text-sm font-bold text-amber-950 disabled:opacity-60">{loggingOut ? "Logging out…" : "Log out anyway"}</button>
-              <button type="button" onClick={() => setShowAnonymousLogoutWarning(false)} className="rounded-xl px-4 py-2.5 text-sm font-bold text-amber-950">Cancel</button>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {showSecureAccount && isAnonymous && (
-        <section className="mx-auto mt-5 max-w-7xl px-5">
-          <form onSubmit={secureCurrentAccount} className="rounded-2xl border border-[#e8e0f5] bg-white p-5 shadow-sm">
-            <h2 className="font-extrabold">Protect your player account</h2>
-            <p className="mt-1 text-sm text-[#766d86]">Add a password now so you can log back in if you change devices or log out.</p>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <input aria-label="New password" type="password" autoComplete="new-password" value={passwordDraft} onChange={(event) => setPasswordDraft(event.target.value)} placeholder="New password (8+ characters)" className="rounded-xl border border-[#ded3f1] px-4 py-3 outline-none focus:border-[#7546d8]" />
-              <input aria-label="Confirm new password" type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Confirm password" className="rounded-xl border border-[#ded3f1] px-4 py-3 outline-none focus:border-[#7546d8]" />
-            </div>
-            {authNotice && <p role="status" className="mt-3 text-sm text-[#6842bd]">{authNotice}</p>}
-            <div className="mt-4 flex gap-2">
-              <button type="submit" disabled={authBusy} className="rounded-xl bg-[#7546d8] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60">{authBusy ? "Saving…" : "Save password"}</button>
-              <button type="button" onClick={() => setShowSecureAccount(false)} className="rounded-xl border border-[#e6def8] px-5 py-2.5 text-sm font-bold text-[#6842bd]">Cancel</button>
-            </div>
-          </form>
-        </section>
-      )}
 
       <section id="play" className="mx-auto max-w-7xl px-5 pb-14 pt-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
