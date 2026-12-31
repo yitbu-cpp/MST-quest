@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { analyzeMSTSelection, generateLevelGraph } from "@/lib/mst";
 
 
@@ -25,7 +26,6 @@ export default function Home() {
   const [passwordDraft, setPasswordDraft] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
-  const [authNotice, setAuthNotice] = useState("");
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
   const [leaderboardError, setLeaderboardError] = useState("");
@@ -232,10 +232,10 @@ export default function Home() {
       <main className="min-h-screen overflow-hidden bg-white text-[#241b35]">
         <header className="relative z-10 border-b border-[#eee8f8] bg-white/90">
           <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4">
-            <a href="/" className="flex items-center gap-3 text-lg font-black tracking-tight">
+            <Link href="/" className="flex items-center gap-3 text-lg font-black tracking-tight">
               <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#7546d8] text-white">M</span>
               MST <span className="-ml-2 text-[#7546d8]">Quest</span>
-            </a>
+            </Link>
             <button onClick={() => setShowJoinForm(true)} className="rounded-xl bg-[#7546d8] px-5 py-2.5 text-sm font-extrabold text-white transition hover:bg-[#5930b5]">Start playing <span aria-hidden="true">→</span></button>
           </div>
         </header>
@@ -328,7 +328,7 @@ export default function Home() {
     <main className="min-h-screen bg-[#faf9fd] text-[#241b35]">
       <header className="border-b border-[#eee8f8] bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4">
-          <a href="/" className="flex items-center gap-3 text-lg font-black tracking-tight">
+          <Link href="/" className="flex items-center gap-3 text-lg font-black tracking-tight">
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#7546d8] text-white">M</span>
             MST <span className="-ml-2 text-[#7546d8]">Quest</span>
           </a>
