@@ -1,0 +1,55 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+
+export const runtime = "nodejs";
+
+const COOKIE = "mst_player_session";
+const maxAge = 60 * 60 * 24 * 30;
+
+function db() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) throw new Error("Supabase server configuration is missing.");
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+function response(data: unknown, status = 200) {
+  return NextResponse.json(data, { status });
+}
+
+export async function GET(request: Request) {
+  const token = request.headers.get("cookie")?.split(";").map(v => v.trim()).find(v => v.startsWith(COOKIE + "="))?.slice(COOKIE.length + 1);
+  if (!token) return response({ player: null });
+  const { data, error } = await db().rpc("mst_get_player_session", { p_token: token });
+  if (error) return response({ error: "Could not verify player session." }, 500);
+  return response({ player: data ?? null });
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const action = body?.action;
+    if (action === "logout") {
+      const token = request.headers.get("cookie")?.split(";").map(v => v.trim()).find(v => v.startsWith(COOKIE + "="))?.slice(COOKIE.length + 1);
+      if (token) await db().rpc("mst_logout_player", { p_token: token });
+      const res = response({ ok: true });
+      res.cookies.set(COOKIE, "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 0 });
+      return res;
+    }
+    const username = typeof body?.username === "string" ? body.username.trim() : "";
+    const password = typeof body?.password === "string" ? body.password : "";
+    if (action !== "register" && action !== "login") return response({ error: "Unknown action." }, 400);
+    if (!/^[A-Za-z0-9_]{3,16}$/.test(username)) return response({ error: "Choose a username with 3–16 letters, numbers, or underscores." }, 400);
+    if (password.length < 8 || password.length > 128) return response({ error: "Password must be between 8 and 128 characters." }, 400);
+    const { data, error } = await db().rpc(action === "register" ? "mst_register_player" : "mst_login_player", { p_username: username, p_password: password });
+    if (error) {
+      const message = error.code === "23505" ? "That username is already taken. Try another one." : error.message;
+      return response({ error: message }, error.code === "23505" ? 409 : 400);
+    }
+    const res = response({ player: data.player });
+    res.cookies.set(COOKIE, data.token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge });
+    return res;
+  } catch {
+    return response({ error: "Something went wrong. Please try again." }, 500);
+  }
+}
