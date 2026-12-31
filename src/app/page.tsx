@@ -37,6 +37,7 @@ export default function Home() {
   const [usernameError, setUsernameError] = useState("");
   const [profileReady, setProfileReady] = useState(false);
   const [setupError, setSetupError] = useState("");
+  const [showJoinForm, setShowJoinForm] = useState(false);
   const result = useMemo(() => analyzeMSTSelection(nodes, edges, selected), [selected]);
 
   useEffect(() => {
@@ -141,6 +142,69 @@ export default function Home() {
 
   if (!profileReady) {
     return <main className="grid min-h-screen place-items-center bg-[#faf9fd] text-[#7546d8]"><p className="font-bold">Getting your game ready…</p></main>;
+  }
+
+  if (!username && !showJoinForm) {
+    return (
+      <main className="min-h-screen overflow-hidden bg-white text-[#241b35]">
+        <header className="relative z-10 border-b border-[#eee8f8] bg-white/90">
+          <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4">
+            <a href="/" className="flex items-center gap-3 text-lg font-black tracking-tight">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#7546d8] text-white">M</span>
+              MST <span className="-ml-2 text-[#7546d8]">Quest</span>
+            </a>
+            <button onClick={() => setShowJoinForm(true)} className="rounded-xl bg-[#7546d8] px-5 py-2.5 text-sm font-extrabold text-white transition hover:bg-[#5930b5]">Start playing <span aria-hidden="true">→</span></button>
+          </div>
+        </header>
+
+        <section className="relative isolate overflow-hidden bg-[#faf9fd]">
+          <div className="pointer-events-none absolute -right-24 -top-28 h-96 w-96 rounded-full bg-[#eee6ff] blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-40 -left-24 h-96 w-96 rounded-full bg-[#f1eaff] blur-3xl" />
+          <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 py-16 sm:py-24 lg:grid-cols-[1.05fr_.95fr]">
+            <div>
+              <span className="inline-flex items-center gap-2 rounded-full border border-[#e5daf9] bg-white px-3 py-1.5 text-xs font-extrabold text-[#7546d8]"><span className="h-2 w-2 rounded-full bg-[#7546d8]" /> THE GRAPH CHALLENGE GAME</span>
+              <h1 className="mt-6 max-w-2xl text-5xl font-black leading-[1.06] tracking-tight sm:text-6xl">Think in graphs.<br /><span className="text-[#7546d8]">Find the best tree.</span></h1>
+              <p className="mt-6 max-w-xl text-base leading-8 text-[#766d86] sm:text-lg">Build your Minimum Spanning Tree skills one challenge at a time. Choose edges, avoid cycles, minimize the weight, and level up as the graphs get tougher.</p>
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <button onClick={() => setShowJoinForm(true)} className="rounded-xl bg-[#7546d8] px-7 py-4 font-extrabold text-white shadow-lg shadow-[#7546d82b] transition hover:-translate-y-0.5 hover:bg-[#5930b5]">Play MST Quest <span aria-hidden="true">→</span></button>
+                <a href="#how-it-works" className="rounded-xl border border-[#e2d9ef] bg-white px-6 py-4 font-bold text-[#6842bd] transition hover:bg-[#f7f3ff]">How it works</a>
+              </div>
+              <p className="mt-5 text-xs font-medium text-[#9a91a8]">Free to play · No email or password · Just pick a player name</p>
+            </div>
+
+            <div className="relative mx-auto w-full max-w-xl">
+              <div className="absolute -inset-4 rounded-[2rem] bg-[#eee7fb] blur-xl" />
+              <div className="relative rounded-[1.7rem] border border-[#e8e0f5] bg-white p-4 shadow-2xl shadow-[#4b2a8512] sm:p-6">
+                <div className="flex items-center justify-between border-b border-[#f0ebf7] pb-4">
+                  <div><p className="text-xs font-black uppercase tracking-widest text-[#805bd0]">Sample round</p><h2 className="mt-1 text-lg font-black">Build your MST</h2></div>
+                  <span className="rounded-lg bg-[#f3efff] px-3 py-1.5 text-xs font-extrabold text-[#6842bd]">LEVEL 01</span>
+                </div>
+                <svg viewBox="0 0 520 330" className="mt-3 h-auto w-full" role="img" aria-label="Preview of a weighted graph challenge">
+                  <g stroke="#d8d1e4" strokeWidth="3" strokeLinecap="round">
+                    <line x1="65" y1="90" x2="250" y2="42"/><line x1="250" y1="42" x2="440" y2="100"/><line x1="65" y1="90" x2="165" y2="270"/><line x1="250" y1="42" x2="165" y2="270"/><line x1="250" y1="42" x2="350" y2="260"/><line x1="440" y1="100" x2="350" y2="260"/><line x1="165" y1="270" x2="350" y2="260"/><line x1="440" y1="100" x2="485" y2="245"/>
+                  </g>
+                  <g stroke="#7546d8" strokeWidth="5" strokeLinecap="round"><line x1="65" y1="90" x2="250" y2="42"/><line x1="250" y1="42" x2="440" y2="100"/><line x1="250" y1="42" x2="165" y2="270"/><line x1="165" y1="270" x2="350" y2="260"/></g>
+                  {[[65,90,"A"],[250,42,"B"],[440,100,"C"],[165,270,"D"],[350,260,"E"],[485,245,"F"]].map(([x,y,label]) => <g key={String(label)}><circle cx={Number(x)} cy={Number(y)} r="20" fill="#7546d8" stroke="white" strokeWidth="4"/><text x={Number(x)} y={Number(y)+5} textAnchor="middle" fontSize="14" fontWeight="800" fill="white">{label}</text></g>)}
+                  {[[155,54,"4"],[345,60,"2"],[115,180,"3"],[205,155,"5"],[300,150,"7"],[395,180,"4"],[255,265,"1"]].map(([x,y,w]) => <g key={String(x)+String(y)}><rect x={Number(x)-14} y={Number(y)-12} width="28" height="24" rx="7" fill="white" stroke="#e5def0"/><text x={Number(x)} y={Number(y)+4} textAnchor="middle" fontSize="12" fontWeight="800" fill="#594d6e">{w}</text></g>)}
+                </svg>
+                <div className="flex items-center justify-between rounded-xl bg-[#faf8ff] px-4 py-3"><span className="text-xs font-bold text-[#766d86]">Choose the edges. Find the minimum.</span><span className="text-xs font-black text-[#7546d8]">YOUR TURN →</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="how-it-works" className="mx-auto max-w-7xl px-5 py-16 sm:py-20">
+          <div className="mx-auto max-w-2xl text-center"><p className="text-xs font-black uppercase tracking-[0.2em] text-[#805bd0]">Simple rules. Real thinking.</p><h2 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl">Learn by playing, not memorizing.</h2><p className="mt-4 leading-7 text-[#766d86]">Every round gives you a graph and one goal: connect every vertex with the smallest possible total edge weight.</p></div>
+          <div className="mt-10 grid gap-4 md:grid-cols-3">
+            <article className="rounded-2xl border border-[#e8e0f5] bg-white p-6"><span className="grid h-11 w-11 place-items-center rounded-xl bg-[#f3efff] text-xl font-black text-[#7546d8]">01</span><h3 className="mt-5 text-lg font-extrabold">Pick your edges</h3><p className="mt-2 text-sm leading-7 text-[#766d86]">Click the connections you think belong in the minimum spanning tree.</p></article>
+            <article className="rounded-2xl border border-[#e8e0f5] bg-white p-6"><span className="grid h-11 w-11 place-items-center rounded-xl bg-[#f3efff] text-xl font-black text-[#7546d8]">02</span><h3 className="mt-5 text-lg font-extrabold">Test your thinking</h3><p className="mt-2 text-sm leading-7 text-[#766d86]">Submit your answer and learn whether your graph is connected, cycle-free, and minimal.</p></article>
+            <article className="rounded-2xl border border-[#e8e0f5] bg-white p-6"><span className="grid h-11 w-11 place-items-center rounded-xl bg-[#f3efff] text-xl font-black text-[#7546d8]">03</span><h3 className="mt-5 text-lg font-extrabold">Keep leveling up</h3><p className="mt-2 text-sm leading-7 text-[#766d86]">Build confidence with graph challenges that grow more demanding as you progress.</p></article>
+          </div>
+          <div className="mt-12 rounded-3xl bg-[#241b35] px-6 py-10 text-center text-white sm:px-10"><p className="text-xs font-black uppercase tracking-[0.2em] text-[#c9b4ff]">Ready when you are</p><h2 className="mt-3 text-3xl font-black">Your next graph is waiting.</h2><p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-[#d4cde0]">Choose a player name and jump straight into the challenge.</p><button onClick={() => setShowJoinForm(true)} className="mt-6 rounded-xl bg-white px-7 py-3.5 font-extrabold text-[#6842bd] transition hover:-translate-y-0.5 hover:bg-[#f3efff]">Let’s play <span aria-hidden="true">→</span></button></div>
+        </section>
+        <footer className="border-t border-[#eee8f8]"><div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-7 text-sm text-[#766d86] sm:flex-row sm:items-center sm:justify-between"><p><span className="font-bold text-[#241b35]">MST Quest</span> · Made by Bob</p><div className="flex gap-5"><a className="hover:text-[#7546d8]" href="https://github.com/yitbu-cpp" target="_blank" rel="noreferrer">GitHub</a><a className="hover:text-[#7546d8]" href="https://github.com/yitbu-cpp/MST-quest" target="_blank" rel="noreferrer">Repository</a><span className="text-[#a59cad]">Telegram link coming soon</span></div></div></footer>
+      </main>
+    );
   }
 
   if (!username) {
