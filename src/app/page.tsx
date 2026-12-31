@@ -1,32 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { analyzeMSTSelection } from "@/lib/mst";
-
-const nodes = [
-  { id: "A", x: 70, y: 105 },
-  { id: "B", x: 250, y: 45 },
-  { id: "C", x: 430, y: 115 },
-  { id: "D", x: 145, y: 300 },
-  { id: "E", x: 350, y: 300 },
-  { id: "F", x: 515, y: 245 },
-];
-
-const edges = [
-  { id: "AC", a: "A", b: "C", weight: 3 },
-  { id: "BC", a: "B", b: "C", weight: 2 },
-  { id: "AB", a: "A", b: "B", weight: 4 },
-  { id: "BD", a: "B", b: "D", weight: 5 },
-  { id: "CD", a: "C", b: "D", weight: 6 },
-  { id: "CE", a: "C", b: "E", weight: 7 },
-  { id: "DE", a: "D", b: "E", weight: 1 },
-  { id: "DF", a: "D", b: "F", weight: 8 },
-  { id: "EF", a: "E", b: "F", weight: 4 },
-  { id: "BE", a: "B", b: "E", weight: 9 },
-];
+import { analyzeMSTSelection, generateLevelGraph } from "@/lib/mst";
 
 
 export default function Home() {
+  const [level, setLevel] = useState(1);
+  const [highestLevel, setHighestLevel] = useState(1);
+  const [totalScore, setTotalScore] = useState(0);
+  const [completedLevels, setCompletedLevels] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const [hintUsed, setHintUsed] = useState(false);
@@ -43,7 +25,10 @@ export default function Home() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
   const [authNotice, setAuthNotice] = useState("");
-  const result = useMemo(() => analyzeMSTSelection(nodes, edges, selected), [selected]);
+  const graph = useMemo(() => generateLevelGraph(level), [level]);
+  const nodes = graph.nodes;
+  const edges = graph.edges;
+  const result = useMemo(() => analyzeMSTSelection(nodes, edges, selected), [nodes, edges, selected]);
 
   useEffect(() => {
     let active = true;
@@ -53,6 +38,12 @@ export default function Home() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Could not load your player profile.");
         if (active && data.player) setUsername(data.player.username);
+        if (active && data.progress) {
+          setLevel(data.progress.currentLevel ?? 1);
+          setHighestLevel(data.progress.highestLevel ?? 1);
+          setTotalScore(data.progress.totalScore ?? 0);
+          setCompletedLevels(data.progress.completedLevels ?? 0);
+        }
       } catch (error) {
         if (active) setSetupError(error instanceof Error ? error.message : "Could not load your player profile.");
       } finally {
@@ -155,7 +146,7 @@ export default function Home() {
     setMessage("");
   }
 
-  function submitAnswer() {
+  async function submitAnswer() {
     const feedback = {
       too_few: `A spanning tree needs exactly ${nodes.length - 1} edges. You have selected ${selected.length}. Add ${nodes.length - 1 - selected.length} more.`,
       too_many: `A spanning tree needs exactly ${nodes.length - 1} edges. You have selected ${selected.length}. Remove an edge.`,
@@ -170,8 +161,24 @@ export default function Home() {
       return;
     }
 
-    setCompleted(true);
-    setMessage(`Perfect! You found an MST. Every vertex is connected, there are no cycles, and the minimum total weight is ${result.minimumWeight}.`);
+    const earnedScore = hintUsed ? 90 : 100;
+    try {
+      const res = await fetch("/api/player-auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "complete-level", level, score: earnedScore }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not save your progress.");
+      setLevel(data.progress.currentLevel);
+      setHighestLevel(data.progress.highestLevel);
+      setTotalScore(data.progress.totalScore);
+      setCompletedLevels(data.progress.completedLevels);
+      setCompleted(true);
+      setMessage(`Perfect! You found an MST. Every vertex is connected, there are no cycles, and the minimum total weight is ${result.minimumWeight}. Level ${level} completed! Your next challenge is ready.`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not save your progress. Please try again.");
+    }
   }
 
   function resetChallenge() {
@@ -179,6 +186,11 @@ export default function Home() {
     setMessage("");
     setHintUsed(false);
     setCompleted(false);
+  }
+
+  function nextLevel() {
+    setLevel((current) => current + 1);
+    resetChallenge();
   }
 
   if (!profileReady) {
@@ -318,7 +330,7 @@ export default function Home() {
           <div className="flex gap-2">
             <div className="rounded-xl border border-[#e8e0f5] bg-white px-4 py-2">
               <p className="text-[10px] font-bold uppercase tracking-wider text-[#9a91a8]">Level</p>
-              <p className="text-lg font-black text-[#6842bd]">01</p>
+              <p className="text-lg font-black text-[#6842bd]">{String(level).padStart(2, "0")}</p>
             </div>
             <div className="rounded-xl border border-[#e8e0f5] bg-white px-4 py-2">
               <p className="text-[10px] font-bold uppercase tracking-wider text-[#9a91a8]">Your score</p>
@@ -334,11 +346,11 @@ export default function Home() {
                 <h2 className="font-extrabold">Graph challenge</h2>
                 <p className="mt-0.5 text-xs text-[#8b8298]">Select or deselect an edge by clicking it.</p>
               </div>
-              <span className="rounded-lg bg-[#f3efff] px-3 py-1.5 text-xs font-bold text-[#6842bd]">6 vertices · 10 edges</span>
+              <span className="rounded-lg bg-[#f3efff] px-3 py-1.5 text-xs font-bold text-[#6842bd]">{nodes.length} vertices · {edges.length} edges</span>
             </div>
 
             <div className="bg-[#fdfcff] p-3 sm:p-6">
-              <svg viewBox="0 0 590 370" className="h-auto w-full" role="img" aria-label="Interactive weighted graph with six vertices and ten edges">
+              <svg viewBox="0 0 590 370" className="h-auto w-full" role="img" aria-label={`Interactive weighted graph with ${nodes.length} vertices and ${edges.length} edges`}>
                 {edges.map((edge) => {
                   const from = nodes.find((node) => node.id === edge.a)!;
                   const to = nodes.find((node) => node.id === edge.b)!;
@@ -375,11 +387,11 @@ export default function Home() {
           <aside className="flex flex-col gap-4">
             <section className="rounded-2xl border border-[#e8e0f5] bg-white p-5 shadow-sm">
               <h2 className="font-extrabold">Your move</h2>
-              <p className="mt-2 text-sm leading-6 text-[#766d86]">Build a tree that connects all six vertices. Use exactly five edges, avoid cycles, and make the total weight as small as possible.</p>
+              <p className="mt-2 text-sm leading-6 text-[#766d86]">Build a tree that connects all {nodes.length} vertices. Use exactly {nodes.length - 1} edges, avoid cycles, and make the total weight as small as possible.</p>
               <div className="mt-5 grid grid-cols-2 gap-2">
                 <div className="rounded-xl bg-[#faf8ff] p-3">
                   <p className="text-[10px] font-bold uppercase text-[#9a91a8]">Edges picked</p>
-                  <p className="mt-1 text-xl font-black">{selected.length}<span className="text-sm text-[#9a91a8]"> / 5</span></p>
+                  <p className="mt-1 text-xl font-black">{selected.length}<span className="text-sm text-[#9a91a8]"> / {nodes.length - 1}</span></p>
                 </div>
                 <div className="rounded-xl bg-[#faf8ff] p-3">
                   <p className="text-[10px] font-bold uppercase text-[#9a91a8]">Total weight</p>
@@ -392,7 +404,8 @@ export default function Home() {
                 <button onClick={() => { setHintUsed(true); setMessage("Hint: Start with the lightest edges, but remember that choosing an edge that closes a cycle cannot help build a tree."); }} className="rounded-xl border border-[#e6def8] px-3 py-2.5 text-sm font-bold text-[#6842bd] hover:bg-[#faf8ff]">Hint</button>
               </div>
               {message && <div aria-live="polite" className={`mt-4 rounded-xl p-3 text-sm leading-6 ${completed ? "bg-[#eefaf2] text-[#236b3c]" : "bg-[#f7f3ff] text-[#5b438a]"}`}>{message}</div>}
-              {completed && <button onClick={resetChallenge} className="mt-3 w-full rounded-xl bg-[#241b35] px-4 py-3 font-bold text-white hover:bg-black">Play again</button>}
+              {completed && <button onClick={nextLevel} className="mt-3 w-full rounded-xl bg-[#241b35] px-4 py-3 font-bold text-white hover:bg-black">Next level →</button>}
+              <p className="mt-3 text-xs text-[#958ba3]">Levels completed: {completedLevels} · Highest reached: {highestLevel} · Total score: {totalScore}</p>
             </section>
 
             <section id="how-to-play" className="rounded-2xl border border-[#e8e0f5] bg-white p-5">
@@ -400,7 +413,7 @@ export default function Home() {
               <ul className="mt-3 space-y-2 text-sm leading-6 text-[#766d86]">
                 <li>• Connect every vertex.</li>
                 <li>• Never create a cycle.</li>
-                <li>• A tree with 6 vertices has 5 edges.</li>
+                <li>• A tree with {nodes.length} vertices has {nodes.length - 1} edges.</li>
                 <li>• Minimize the total edge weight.</li>
               </ul>
             </section>
