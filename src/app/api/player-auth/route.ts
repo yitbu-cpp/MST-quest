@@ -20,15 +20,29 @@ function response(data: unknown, status = 200) {
 export async function GET(request: Request) {
   const token = request.headers.get("cookie")?.split(";").map(v => v.trim()).find(v => v.startsWith(COOKIE + "="))?.slice(COOKIE.length + 1);
   if (!token) return response({ player: null });
-  const { data, error } = await db().rpc("mst_get_player_session", { p_token: token });
+  const client = db();
+  const { data, error } = await client.rpc("mst_get_player_session", { p_token: token });
   if (error) return response({ error: "Could not verify player session." }, 500);
-  return response({ player: data ?? null });
+  if (!data) return response({ player: null, progress: null });
+  const { data: progress, error: progressError } = await client.rpc("mst_get_player_progress", { p_token: token });
+  if (progressError) return response({ error: "Could not load your progress." }, 500);
+  return response({ player: data, progress });
 }
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
     const action = body?.action;
+    if (action === "complete-level") {
+      const token = request.headers.get("cookie")?.split(";").map(v => v.trim()).find(v => v.startsWith(COOKIE + "="))?.slice(COOKIE.length + 1);
+      if (!token) return response({ error: "Please log in again." }, 401);
+      const level = Number(body?.level);
+      const score = Number(body?.score);
+      if (!Number.isInteger(level) || !Number.isInteger(score)) return response({ error: "Invalid level result." }, 400);
+      const { data, error } = await db().rpc("mst_complete_level", { p_token: token, p_level: level, p_score: score });
+      if (error) return response({ error: error.message }, error.code === "28000" ? 401 : 400);
+      return response({ progress: data });
+    }
     if (action === "logout") {
       const token = request.headers.get("cookie")?.split(";").map(v => v.trim()).find(v => v.startsWith(COOKIE + "="))?.slice(COOKIE.length + 1);
       if (token) await db().rpc("mst_logout_player", { p_token: token });
