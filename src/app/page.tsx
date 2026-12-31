@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { analyzeMSTSelection } from "@/lib/mst";
 
 const nodes = [
@@ -31,7 +31,29 @@ export default function Home() {
   const [message, setMessage] = useState("");
   const [hintUsed, setHintUsed] = useState(false);
   const [completed, setCompleted] = useState(false);
+  const [username, setUsername] = useState("");
+  const [usernameDraft, setUsernameDraft] = useState("");
+  const [usernameError, setUsernameError] = useState("");
+  const [profileReady, setProfileReady] = useState(false);
   const result = useMemo(() => analyzeMSTSelection(nodes, edges, selected), [selected]);
+
+  useEffect(() => {
+    const savedUsername = window.localStorage.getItem("mst-quest-username");
+    if (savedUsername) setUsername(savedUsername);
+    setProfileReady(true);
+  }, []);
+
+  function createUsername(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const cleaned = usernameDraft.trim();
+    if (!/^[a-zA-Z0-9_]{3,16}$/.test(cleaned)) {
+      setUsernameError("Choose 3–16 characters using letters, numbers, or underscores.");
+      return;
+    }
+    window.localStorage.setItem("mst-quest-username", cleaned);
+    setUsername(cleaned);
+    setUsernameError("");
+  }
 
   function toggleEdge(id: string) {
     if (completed) return;
@@ -67,6 +89,33 @@ export default function Home() {
     setCompleted(false);
   }
 
+  if (!profileReady) {
+    return <main className="grid min-h-screen place-items-center bg-[#faf9fd] text-[#7546d8]"><p className="font-bold">Getting your game ready…</p></main>;
+  }
+
+  if (!username) {
+    return (
+      <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#faf9fd] px-5 py-12 text-[#241b35]">
+        <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-[#eee6ff] blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 -right-20 h-80 w-80 rounded-full bg-[#f1eaff] blur-3xl" />
+        <section className="relative w-full max-w-xl rounded-[2rem] border border-[#e8e0f5] bg-white p-7 text-center shadow-xl shadow-[#4b2a8510] sm:p-12">
+          <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-[#7546d8] text-3xl font-black text-white shadow-lg shadow-[#7546d833]">B</div>
+          <p className="mt-7 text-xs font-black uppercase tracking-[0.24em] text-[#805bd0]">A little world of big brain challenges</p>
+          <h1 className="mt-3 text-4xl font-black tracking-tight sm:text-5xl">Welcome to<br /><span className="text-[#7546d8]">Bob’s World!</span></h1>
+          <p className="mx-auto mt-5 max-w-md text-sm leading-7 text-[#766d86]">Ready to become an MST master? Pick a username, jump into graph challenges, and earn your place on the leaderboard.</p>
+          <form onSubmit={createUsername} className="mx-auto mt-8 max-w-sm text-left">
+            <label htmlFor="player-name" className="mb-2 block text-sm font-bold text-[#392d4e]">What should we call you, player?</label>
+            <input id="player-name" autoComplete="nickname" maxLength={16} value={usernameDraft} onChange={(event) => { setUsernameDraft(event.target.value); setUsernameError(""); }} placeholder="e.g. GraphNinja" className="w-full rounded-xl border border-[#ded3f1] bg-[#fdfcff] px-4 py-3.5 text-base font-semibold outline-none transition placeholder:font-normal placeholder:text-[#aaa1b7] focus:border-[#7546d8] focus:ring-4 focus:ring-[#7546d81a]" />
+            <p className="mt-2 text-xs text-[#958ba3]">3–16 characters · letters, numbers, and underscores</p>
+            {usernameError && <p role="alert" className="mt-3 text-sm font-semibold text-[#b42318]">{usernameError}</p>}
+            <button type="submit" className="mt-5 w-full rounded-xl bg-[#7546d8] px-5 py-3.5 font-extrabold text-white shadow-md shadow-[#7546d82b] transition hover:-translate-y-0.5 hover:bg-[#5930b5]">Enter Bob’s World <span aria-hidden="true">→</span></button>
+          </form>
+          <p className="mt-6 text-xs text-[#a198ad]">No email. No password. Just your player name and the game.</p>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="min-h-screen bg-[#faf9fd] text-[#241b35]">
       <header className="border-b border-[#eee8f8] bg-white">
@@ -79,7 +128,7 @@ export default function Home() {
             <a href="#play" className="rounded-lg bg-[#f3efff] px-4 py-2 text-[#6842bd]">Play</a>
             <a href="#how-to-play" className="hidden rounded-lg px-4 py-2 text-[#766d86] hover:bg-[#f7f4ff] sm:block">How to play</a>
             <a href="#about" className="rounded-lg px-3 py-2 text-[#766d86] hover:bg-[#f7f4ff]">About</a>
-            <button className="rounded-lg bg-[#7546d8] px-4 py-2 text-white hover:bg-[#5930b5]">Sign in</button>
+            <span className="rounded-lg bg-[#f3efff] px-3 py-2 font-bold text-[#6842bd]">{username}</span>
           </nav>
         </div>
       </header>
