@@ -39,9 +39,10 @@ Open http://localhost:3000.
 
 Made by Bob.
 
+- Live website: https://mst-quest-yitbarek3.vercel.app
 - GitHub: https://github.com/yitbu-cpp
 - Project repository: https://github.com/yitbu-cpp/MST-quest
-- Telegram: [Add the channel URL]
+- Telegram: https://t.me/yitbu_stack
 
 ## Core engineering principles
 
