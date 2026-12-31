@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { analyzeMSTSelection } from "@/lib/mst";
 
 const nodes = [
   { id: "A", x: 70, y: 105 },
@@ -24,35 +25,13 @@ const edges = [
   { id: "BE", a: "B", b: "E", weight: 9 },
 ];
 
-const targetEdges = ["AC", "BC", "BD", "DE", "EF"];
-const targetWeight = 15;
-
-function inspectSelection(selected: string[]) {
-  const parent: Record<string, string> = Object.fromEntries(nodes.map((n) => [n.id, n.id]));
-  const find = (value: string): string => {
-    if (parent[value] !== value) parent[value] = find(parent[value]);
-    return parent[value];
-  };
-  let cycle = false;
-  let total = 0;
-  for (const id of selected) {
-    const edge = edges.find((item) => item.id === id)!;
-    const rootA = find(edge.a);
-    const rootB = find(edge.b);
-    if (rootA === rootB) cycle = true;
-    else parent[rootA] = rootB;
-    total += edge.weight;
-  }
-  const connected = new Set(nodes.map((node) => find(node.id))).size === 1;
-  return { cycle, connected, total };
-}
 
 export default function Home() {
   const [selected, setSelected] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const [hintUsed, setHintUsed] = useState(false);
   const [completed, setCompleted] = useState(false);
-  const result = useMemo(() => inspectSelection(selected), [selected]);
+  const result = useMemo(() => analyzeMSTSelection(nodes, edges, selected), [selected]);
 
   function toggleEdge(id: string) {
     if (completed) return;
@@ -63,24 +42,22 @@ export default function Home() {
   }
 
   function submitAnswer() {
-    if (selected.length !== nodes.length - 1) {
-      setMessage(`A spanning tree needs exactly ${nodes.length - 1} edges. You have selected ${selected.length}.`);
+    const feedback = {
+      too_few: `A spanning tree needs exactly ${nodes.length - 1} edges. You have selected ${selected.length}. Add ${nodes.length - 1 - selected.length} more.`,
+      too_many: `A spanning tree needs exactly ${nodes.length - 1} edges. You have selected ${selected.length}. Remove an edge.`,
+      cycle: `Your selection creates a cycle through edge(s) ${result.cycleEdgeIds.join(", ")}. Remove one of those edges and try another connection.`,
+      disconnected: `Your selection is not connected yet. These groups are still separate: ${result.disconnectedGroups.map((group) => group.join("–")).join(" and ")}.`,
+      not_minimum: `This is a valid spanning tree, but its weight is ${result.totalWeight}. The minimum possible weight is ${result.minimumWeight}. Can you replace a heavier edge?`,
+      correct: "",
+    } satisfies Record<typeof result.status, string>;
+
+    if (result.status !== "correct") {
+      setMessage(feedback[result.status]);
       return;
     }
-    if (result.cycle) {
-      setMessage("There's a cycle in your selection. A tree must be cycle-free. Try swapping an edge.");
-      return;
-    }
-    if (!result.connected) {
-      setMessage("Your graph is not fully connected yet. Every vertex must be reachable.");
-      return;
-    }
-    if (result.total !== targetWeight) {
-      setMessage(`Your tree is valid, but its total weight is ${result.total}. Can you find a lighter spanning tree?`);
-      return;
-    }
+
     setCompleted(true);
-    setMessage("Perfect! You found the Minimum Spanning Tree. All 6 vertices are connected with no cycles, and the total weight is minimum.");
+    setMessage(`Perfect! You found an MST. Every vertex is connected, there are no cycles, and the minimum total weight is ${result.minimumWeight}.`);
   }
 
   function resetChallenge() {
@@ -167,7 +144,7 @@ export default function Home() {
                 <span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-[#7546d8]" /> Selected edge</span>
                 <span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-[#d8d1e4]" /> Available edge</span>
               </div>
-              <p className="text-sm font-bold">Selected: {selected.length}/{nodes.length - 1} edges <span className="ml-2 text-[#6842bd]">Weight: {result.total}</span></p>
+              <p className="text-sm font-bold">Selected: {selected.length}/{nodes.length - 1} edges <span className="ml-2 text-[#6842bd]">Weight: {result.totalWeight}</span></p>
             </div>
           </section>
 
@@ -182,7 +159,7 @@ export default function Home() {
                 </div>
                 <div className="rounded-xl bg-[#faf8ff] p-3">
                   <p className="text-[10px] font-bold uppercase text-[#9a91a8]">Total weight</p>
-                  <p className="mt-1 text-xl font-black">{result.total}</p>
+                  <p className="mt-1 text-xl font-black">{result.totalWeight}</p>
                 </div>
               </div>
               <button onClick={submitAnswer} disabled={completed} className="mt-5 w-full rounded-xl bg-[#7546d8] px-4 py-3 font-bold text-white shadow-sm transition hover:bg-[#5930b5] disabled:cursor-not-allowed disabled:opacity-60">{completed ? "Challenge completed ✓" : "Submit answer"}</button>
