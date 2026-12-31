@@ -46,6 +46,7 @@ export default function Home() {
   const [authNotice, setAuthNotice] = useState("");
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [showSecureAccount, setShowSecureAccount] = useState(false);
+  const [showAnonymousLogoutWarning, setShowAnonymousLogoutWarning] = useState(false);
   const result = useMemo(() => analyzeMSTSelection(nodes, edges, selected), [selected]);
 
   useEffect(() => {
@@ -204,15 +205,17 @@ export default function Home() {
     }
   }
 
-  async function logoutPlayer() {
+  async function logoutPlayer(forceAnonymousLogout = false) {
+    if (isAnonymous && !forceAnonymousLogout) {
+      setShowAnonymousLogoutWarning(true);
+      setShowSecureAccount(false);
+      return;
+    }
+
     try {
       setLoggingOut(true);
       setMessage("");
       const supabase = getSupabaseBrowserClient();
-      if (isAnonymous) {
-        setMessage("This is still a temporary account. Add a password before logging out, or you may not be able to recover it.");
-        return;
-      }
       const { error } = await supabase.auth.signOut({ scope: "local" });
       if (error) throw error;
 
@@ -223,6 +226,9 @@ export default function Home() {
       setCompleted(false);
       setMessage("");
       setShowJoinForm(false);
+      setIsAnonymous(false);
+      setShowAnonymousLogoutWarning(false);
+      setShowSecureAccount(false);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not log out. Please try again.");
     } finally {
@@ -390,6 +396,20 @@ export default function Home() {
           </nav>
         </div>
       </header>
+
+      {showAnonymousLogoutWarning && isAnonymous && (
+        <section role="alert" className="mx-auto mt-5 max-w-7xl px-5">
+          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950">
+            <h2 className="font-extrabold">This is a temporary player account</h2>
+            <p className="mt-1 text-sm">If you log out now, Supabase cannot restore this anonymous account on another visit or device. Add a password first to keep access to your progress.</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button type="button" onClick={() => { setShowAnonymousLogoutWarning(false); setShowSecureAccount(true); }} className="rounded-xl bg-[#7546d8] px-4 py-2.5 text-sm font-bold text-white">Add password instead</button>
+              <button type="button" disabled={loggingOut} onClick={() => logoutPlayer(true)} className="rounded-xl border border-amber-400 px-4 py-2.5 text-sm font-bold text-amber-950 disabled:opacity-60">{loggingOut ? "Logging out…" : "Log out anyway"}</button>
+              <button type="button" onClick={() => setShowAnonymousLogoutWarning(false)} className="rounded-xl px-4 py-2.5 text-sm font-bold text-amber-950">Cancel</button>
+            </div>
+          </div>
+        </section>
+      )}
 
       {showSecureAccount && isAnonymous && (
         <section className="mx-auto mt-5 max-w-7xl px-5">
