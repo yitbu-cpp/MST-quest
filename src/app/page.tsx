@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { analyzeMSTSelection } from "@/lib/mst";
+import { getSupabaseBrowserClient } from "@/lib/supabase";
 
 const nodes = [
   { id: "A", x: 70, y: 105 },
@@ -35,24 +36,72 @@ export default function Home() {
   const [usernameDraft, setUsernameDraft] = useState("");
   const [usernameError, setUsernameError] = useState("");
   const [profileReady, setProfileReady] = useState(false);
+  const [setupError, setSetupError] = useState("");
   const result = useMemo(() => analyzeMSTSelection(nodes, edges, selected), [selected]);
 
   useEffect(() => {
-    const savedUsername = window.localStorage.getItem("mst-quest-username");
-    if (savedUsername) setUsername(savedUsername);
-    setProfileReady(true);
+    let active = true;
+    async function loadPlayer() {
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
+        if (sessionData.session) {
+          const { data: player, error } = await supabase
+            .from("players")
+            .select("username")
+            .eq("id", sessionData.session.user.id)
+            .maybeSingle();
+          if (error) throw error;
+          if (active && player) setUsername(player.username);
+        }
+      } catch (error) {
+        if (active) setSetupError(error instanceof Error ? error.message : "Could not load your player profile.");
+      } finally {
+        if (active) setProfileReady(true);
+      }
+    }
+    loadPlayer();
+    return () => { active = false; };
   }, []);
 
-  function createUsername(event: React.FormEvent<HTMLFormElement>) {
+  async function createUsername(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const cleaned = usernameDraft.trim();
     if (!/^[a-zA-Z0-9_]{3,16}$/.test(cleaned)) {
       setUsernameError("Choose 3–16 characters using letters, numbers, or underscores.");
       return;
     }
-    window.localStorage.setItem("mst-quest-username", cleaned);
-    setUsername(cleaned);
-    setUsernameError("");
+
+    try {
+      setUsernameError("");
+      const supabase = getSupabaseBrowserClient();
+      let { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+
+      if (!sessionData.session) {
+        const signIn = await supabase.auth.signInAnonymously();
+        if (signIn.error) throw signIn.error;
+        sessionData = { session: signIn.data.session, user: signIn.data.user };
+      }
+
+      if (!sessionData.session) throw new Error("Could not start your player session. Please try again.");
+
+      const { error } = await supabase.from("players").insert({
+        id: sessionData.session.user.id,
+        username: cleaned,
+      });
+
+      if (error?.code === "23505") {
+        setUsernameError("That username is already taken. Try another one.");
+        return;
+      }
+      if (error) throw error;
+
+      setUsername(cleaned);
+    } catch (error) {
+      setUsernameError(error instanceof Error ? error.message : "Could not create your player. Please try again.");
+    }
   }
 
   function toggleEdge(id: string) {
@@ -111,6 +160,7 @@ export default function Home() {
             <button type="submit" className="mt-5 w-full rounded-xl bg-[#7546d8] px-5 py-3.5 font-extrabold text-white shadow-md shadow-[#7546d82b] transition hover:-translate-y-0.5 hover:bg-[#5930b5]">Enter Bob’s World <span aria-hidden="true">→</span></button>
           </form>
           <p className="mt-6 text-xs text-[#a198ad]">No email. No password. Just your player name and the game.</p>
+          {setupError && <p role="alert" className="mt-4 text-xs leading-5 text-[#b42318]">{setupError} Check the Supabase setup guide.</p>}
         </section>
       </main>
     );
