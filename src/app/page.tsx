@@ -13,6 +13,7 @@ export default function Home() {
   const [message, setMessage] = useState("");
   const [hintUsed, setHintUsed] = useState(false);
   const [completed, setCompleted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [username, setUsername] = useState("");
   const [usernameDraft, setUsernameDraft] = useState("");
   const [usernameError, setUsernameError] = useState("");
@@ -163,14 +164,14 @@ export default function Home() {
 
     const earnedScore = hintUsed ? 90 : 100;
     try {
+      setSubmitting(true);
       const res = await fetch("/api/player-auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "complete-level", level, score: earnedScore }),
+        body: JSON.stringify({ action: "complete-level", level, selectedEdgeIds: selected, hintUsed }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not save your progress.");
-      setLevel(data.progress.currentLevel);
       setHighestLevel(data.progress.highestLevel);
       setTotalScore(data.progress.totalScore);
       setCompletedLevels(data.progress.completedLevels);
@@ -178,6 +179,8 @@ export default function Home() {
       setMessage(`Perfect! You found an MST. Every vertex is connected, there are no cycles, and the minimum total weight is ${result.minimumWeight}. Level ${level} completed! Your next challenge is ready.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not save your progress. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -398,7 +401,7 @@ export default function Home() {
                   <p className="mt-1 text-xl font-black">{result.totalWeight}</p>
                 </div>
               </div>
-              <button onClick={submitAnswer} disabled={completed} className="mt-5 w-full rounded-xl bg-[#7546d8] px-4 py-3 font-bold text-white shadow-sm transition hover:bg-[#5930b5] disabled:cursor-not-allowed disabled:opacity-60">{completed ? "Challenge completed ✓" : "Submit answer"}</button>
+              <button onClick={submitAnswer} disabled={completed || submitting} className="mt-5 w-full rounded-xl bg-[#7546d8] px-4 py-3 font-bold text-white shadow-sm transition hover:bg-[#5930b5] disabled:cursor-not-allowed disabled:opacity-60">{completed ? "Challenge completed ✓" : submitting ? "Checking your tree…" : "Submit answer"}</button>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <button onClick={resetChallenge} className="rounded-xl border border-[#e6def8] px-3 py-2.5 text-sm font-bold text-[#6842bd] hover:bg-[#faf8ff]">Reset</button>
                 <button onClick={() => { setHintUsed(true); setMessage("Hint: Start with the lightest edges, but remember that choosing an edge that closes a cycle cannot help build a tree."); }} className="rounded-xl border border-[#e6def8] px-3 py-2.5 text-sm font-bold text-[#6842bd] hover:bg-[#faf8ff]">Hint</button>
