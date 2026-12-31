@@ -77,9 +77,9 @@ export function analyzeMSTSelection(
 
   let status: MSTAnalysis["status"];
   if (cycleEdgeIds.length > 0) status = "cycle";
+  else if (disconnectedGroups.length > 1) status = "disconnected";
   else if (selectedEdges.length < nodes.length - 1) status = "too_few";
   else if (selectedEdges.length > nodes.length - 1) status = "too_many";
-  else if (disconnectedGroups.length > 1) status = "disconnected";
   else if (minimumWeight === null || totalWeight !== minimumWeight) status = "not_minimum";
   else status = "correct";
 
