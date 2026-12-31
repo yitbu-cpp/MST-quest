@@ -49,7 +49,13 @@ export async function POST(request: Request) {
     const res = response({ player: data.player });
     res.cookies.set(COOKIE, data.token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge });
     return res;
-  } catch {
-    return response({ error: "Something went wrong. Please try again." }, 500);
+  } catch (error) {
+    console.error("[MST Quest auth] Request failed:", error);
+    const message = error instanceof Error ? error.message : "Unknown server error.";
+    return response({
+      error: process.env.NODE_ENV === "development"
+        ? `Authentication setup error: ${message}`
+        : "Something went wrong. Please try again.",
+    }, 500);
   }
 }
